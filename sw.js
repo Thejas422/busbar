@@ -1,7 +1,7 @@
 // Keeps the whole app on the phone or laptop, so that it opens without the internet.
 // Also takes in files that other apps share with Busbar (Android).
-const VERSION = 'b1484d71f2';
-const PARTS = ["pdf-worker.030d607728.bin","ocr-core.8a0c2cdd59.bin","ocr-worker.2fb6e64833.bin","ocr-english.714aad1678.bin","app.5305885ee7.css","old-browser.568158429c.js","app.a232f20040.js","icon-192.png","icon-512.png","icon-round-512.png","apple-touch-icon.png","manifest.webmanifest"]; // each name holds a fingerprint of the content, so a part that did not change is never loaded twice
+const VERSION = '419c92b70b';
+const PARTS = ["pdf-worker.030d607728.bin","ocr-core.8a0c2cdd59.bin","ocr-worker.2fb6e64833.bin","ocr-english.714aad1678.bin","app.5a2bd88ac1.css","old-browser.568158429c.js","app.28de3ce985.js","icon-192.png","icon-512.png","icon-round-512.png","apple-touch-icon.png","manifest.webmanifest"]; // each name holds a fingerprint of the content, so a part that did not change is never loaded twice
 const CACHE = `busbar-${VERSION}`, INBOX = 'busbar-inbox', HOME = './';
 
 self.addEventListener('install', e => e.waitUntil((async () => {
@@ -39,15 +39,16 @@ self.addEventListener('fetch', e => {
 
 /** Files shared from another app wait in the inbox until the library has them, also when Busbar is closed in between. */
 async function takeIn(request) {
+  const now = `${Date.now()}${String(crypto.getRandomValues(new Uint32Array(1))[0]).padStart(10, '0')}`; // names this one share. Nobody else can guess it
   let how = 'yes';
   try {
-    const got = await fields(request), box = await caches.open(INBOX), now = Date.now(), files = got.filter(x => x.file && x.file.size), text = got.filter(x => typeof x.text === 'string' && x.text.trim()).map(x => x.text);
+    const got = await fields(request), box = await caches.open(INBOX), files = got.filter(x => x.file && x.file.size), text = got.filter(x => typeof x.text === 'string' && x.text.trim()).map(x => x.text);
     for (const [i, { file: f }] of files.entries()) await box.put(`./inbox/${now}-${String(i).padStart(3, '0')}`, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name || 'Shared file') } }));
     if (!files.length && !text.length) how = 'nothing'; // Chrome 153 lost every shared file
     else if (!files.length && /^\s*(\S+\s+){0,12}https?:\/\/\S+\s*$/.test(text[text.length - 1])) how = 'link';
     else if (!files.length) await box.put(`./inbox/${now}-text`, new Response(text[text.length - 1], { headers: { 'content-type': 'text/plain', 'x-kind': 'text' } }));
   } catch (err) { how = 'failed'; }
-  return Response.redirect(`./?shared=${how}`, 303);
+  return Response.redirect(`./?shared=${how}${how === 'yes' ? `&at=${now}` : ''}`, 303);
 }
 
 /** The parts of the shared form: [{name, file}] or [{name, text}]. Samsung Internet cannot take such a form apart itself, so there it is done by hand. */
