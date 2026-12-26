@@ -1,0 +1,38 @@
+# Looks twice a week which files ktunotes.live has for the subjects in Busbar, and stores the links in files.json. No file of theirs is stored here.
+# The script comes from the private source: tools/site/ there. It opens small pages, one a second.
+name: Look for new files
+on:
+  schedule:
+    - cron: '23 20 * * 1,4' # 01:53 in India on Tuesday and Friday, when few people use the website
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/list/**', '.github/workflows/list.yml']
+permissions:
+  contents: write
+  pages: write
+concurrency: look
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Get this repository
+        env:
+          TOKEN: ${{ github.token }}
+        run: git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" .
+      - name: Look
+        run: node .github/list/list.mjs files.json files.json
+      - name: Store the list
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add files.json
+          git diff --cached --quiet && exit 0
+          git commit -m 'Look for new files on ktunotes.live'
+          git pull --rebase
+          git push
+      - name: Show it at the public address
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds"
